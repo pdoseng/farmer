@@ -990,7 +990,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 </section>
 
 <script>
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -2388,18 +2388,22 @@ function renderEventList() {
 // ---- 경조사비 엑셀(xlsx/csv) 불러오기 ----
 // 헤더 이름으로 열을 찾음: 기존 장부(일자/경조사내용/금액/비고)와 앱에서 내려받은 CSV 모두 지원
 const EV_COLS = [
-  ['date',      /일자|일시|날짜/],
-  ['giftPrice', /(화환|선물).*금액/],
-  ['gift',      /(화환|선물).*내용/],
-  ['content',   /^(경조사)?내용$/],
-  ['name',      /이름|성명/],
-  ['cat',       /경조사구분|^구분$/],
+  ['date',      /일자|일시|날짜|날자|년월일|경조일|행사일|^일$/],
+  ['giftPrice', /(화환|선물|조화).*(금액|가격)/],
+  ['gift',      /(화환|선물|조화).*내용|^(화환|선물|조화)$/],
+  ['content',   /^(경조사?)?(내용|내역)$|^적요$/],
+  ['name',      /이름|성명|성함|^대상/],
+  ['cat',       /경조사?(구분|종류)|^구분$|^종류$/],
   ['rel',       /관계/],
-  ['dir',       /받음|보냄/],
-  ['kinds',     /^형태/],
-  ['amount',    /^금액|현금/],
-  ['memo',      /비고|메모/]
+  // 수입/지출 금액이 열로 나뉜 장부 (예: 수입 | 지출, 받은금액 | 보낸금액)
+  ['amountIn',  /^(수입|받은|받음|입금)(금액|액)?(\(원\))?$|^(수입|받은|입금).*금액/],
+  ['amountOut', /^(지출|보낸|보냄|출금)(금액|액)?(\(원\))?$|^(지출|보낸|출금).*금액/],
+  ['amount',    /금액|현금|축의금|부의금|조의금|경조금|경조비/],
+  ['dir',       /받음|보냄|수입|지출|입출/],
+  ['kinds',     /^형태|^방식/],
+  ['memo',      /비고|메모|참고/]
 ];
+const EV_SKIP_COL = /합계|총액|누계|잔액/;   // 계산용 열은 무시
 const EV_SUFFIX_RE = /^(.+?)((?:부친|모친|장인|장모|빙모|빙부|조모|조부|시부|시모|본인|남편|부인|아들|딸|자녀|동생)상|(?:자녀|아들|딸)?결혼식?|(?:자녀|아들|딸)혼|부의|조의)$/;
 const EV_GIFT_RE   = /조화|화환|근조|축화|화분|꽃|난초|^난$/;
 
@@ -2451,7 +2455,7 @@ function detectEvHeader(grid) {
     const map = {};
     (grid[r] || []).forEach((c, i) => {
       const h = String((c && c.v) || '').replace(/\s/g, '');
-      if (!h) return;
+      if (!h || EV_SKIP_COL.test(h)) return;
       const hit = EV_COLS.find(([k, re]) => map[k] == null && re.test(h));
       if (hit) map[hit[0]] = i;
     });
@@ -2463,8 +2467,8 @@ function detectEvHeader(grid) {
 function parseEvRows(grid, { row: headerRow, map }) {
   const get = (r, k) => map[k] != null && r[map[k]] ? r[map[k]] : null;
   const str = (r, k) => { const c = get(r, k); return c ? String(c.v).trim() : ''; };
-  const num = (r, k) => { const n = parseInt(str(r, k).replace(/[^0-9]/g, ''), 10); return isNaN(n) ? null : n; };
-  const cats = Object.keys(evCatIcon), rels = ['친척','친구','이웃','직장','지인','기타'];
+  const num = (r, k) => parseAmount(str(r, k));
+  const cats = Object.keys(evCatIcon);
   const recs = [];
   let failed = 0;
 
@@ -2472,13 +2476,15 @@ function parseEvRows(grid, { row: headerRow, map }) {
     const r = grid[i] || [];
     const content = parseEvContent(str(r, 'content'));
     const name = str(r, 'name') || content.name;
-    const amount = num(r, 'amount');
+    const amtIn = num(r, 'amountIn'), amtOut = num(r, 'amountOut');
+    const amount = num(r, 'amount') ?? amtIn ?? amtOut;
+    const dirText = str(r, 'dir') || (amtIn != null && amtOut == null ? '받음' : '');
     if (!name && amount == null) continue;               // 빈 줄
     const pd = parseLooseDate(get(r, 'date'));
     if (!pd) { failed++; continue; }
 
     const catCol = str(r, 'cat');
-    const kindsCol = str(r, 'kinds').split(/[+,\/\s]+/).filter(k => ['현금','화환','선물'].includes(k));
+    const kindsCol = [...new Set(str(r, 'kinds').split(/[+,\/\s·&]+/).map(evKindFromText).filter(Boolean))];
     let gift = str(r, 'gift');
     const notes = [];
     if (content.event || content.mid.length) notes.push([...content.mid, content.event].join(' '));
@@ -2498,10 +2504,11 @@ function parseEvRows(grid, { row: headerRow, map }) {
     const dc = get(r, 'date');
     recs.push({
       _pd: pd, _raw: dc.num ? String(+parseFloat(dc.v).toFixed(4)) : String(dc.v).trim(),
-      dir: /받/.test(str(r, 'dir')) ? '받음' : '보냄',
+      dir: /받|수입|입금/.test(dirText) ? '받음' : '보냄',
       name: name || '(이름없음)',
-      cat: cats.includes(catCol) ? catCol : evCatFromText(content.event),
-      rel: rels.includes(str(r, 'rel')) ? str(r, 'rel') : '기타',
+      cat: cats.includes(catCol) ? catCol
+        : evCatFromText(catCol) !== '기타' ? evCatFromText(catCol) : evCatFromText(content.event),
+      rel: evRelFromText(str(r, 'rel')),
       kinds: kinds.length ? kinds : ['현금'],
       amount: cash, gift, giftPrice,
       memo: notes.filter(Boolean).join(' · ')
@@ -2558,22 +2565,74 @@ function parseEvContent(text) {
 function evCatFromText(s) {
   if (/혼/.test(s)) return '결혼';
   if (/돌/.test(s)) return '돌잔치';
-  if (/상|부의|조의|사망|조문|별세/.test(s)) return '장례';
+  if (/상|부의|조의|사망|조문|별세|부고|장례/.test(s)) return '장례';
   if (/칠순|팔순|환갑|회갑|생신/.test(s)) return '생신/칠순';
   if (/개업|이사|입주|집들이/.test(s)) return '개업/이사';
   if (/병문안|입원|문병/.test(s)) return '병문안';
   return '기타';
 }
 
-// 다양한 일자 표기 해석: 2024-03-05, 24.03.05, 3.8(연도 없음), 12.10.(일 없음), 24.0828, 엑셀 날짜값
-// 반환 { y|null, m, d|null }
+function evRelFromText(s) {
+  if (!s) return '기타';
+  if (/친척|가족|형제|자매|사촌|삼촌|이모|고모|외가|처가|시댁|친지/.test(s)) return '친척';
+  if (/친구|동창|선배|후배/.test(s)) return '친구';
+  if (/이웃|마을|동네/.test(s)) return '이웃';
+  if (/직장|회사|동료|상사|거래처|협력|업체/.test(s)) return '직장';
+  if (/지인/.test(s)) return '지인';
+  return '기타';
+}
+
+function evKindFromText(s) {
+  if (/현금|돈|봉투|축의금|부의금/.test(s)) return '현금';
+  if (/화환|조화|근조|축화|꽃|화분|난/.test(s)) return '화환';
+  if (/선물|물품|과일|답례/.test(s)) return '선물';
+  return null;
+}
+
+// 금액 표기 해석: 50000, 50,000원, ₩50,000, 5만, 5만원, 1.5만, 10만5천, 50000.00 → 숫자
+function parseAmount(raw) {
+  const s = String(raw == null ? '' : raw).replace(/[\s,₩￦원]/g, '');
+  if (!s) return null;
+  if (/\d\s*[만천]/.test(s)) {
+    let total = 0, m;
+    if ((m = s.match(/(\d+(?:\.\d+)?)만/))) total += parseFloat(m[1]) * 10000;
+    if ((m = s.match(/(\d+(?:\.\d+)?)천/))) total += parseFloat(m[1]) * 1000;
+    const rest = s.replace(/\d+(?:\.\d+)?[만천]/g, '').match(/^\d+/);   // 10만5000
+    if (rest) total += parseInt(rest[0], 10);
+    return total ? Math.round(total) : null;
+  }
+  const m = s.match(/\d+(?:\.\d+)?/);
+  return m ? Math.round(parseFloat(m[0])) : null;
+}
+
+// 2자리 연도: 올해+1 이하면 2000년대, 그 외 1900년대 (예: 24 → 2024, 98 → 1998)
+function fullYear(y) {
+  if (y == null || y >= 100) return y;
+  return y <= (new Date().getFullYear() % 100) + 1 ? 2000 + y : 1900 + y;
+}
+
+// 숫자만 있는 일자: 20240305, 240305, 202403(일 없음)
+function parseDigitDate(t) {
+  if (/^(19|20)\d{6}$/.test(t)) return { y: +t.slice(0, 4), m: +t.slice(4, 6), d: +t.slice(6, 8) || null };
+  if (/^\d{6}$/.test(t)) {
+    const m = +t.slice(2, 4);
+    if (m >= 1 && m <= 12) return { y: fullYear(+t.slice(0, 2)), m, d: +t.slice(4, 6) || null };
+    if (/^(19|20)/.test(t) && +t.slice(4, 6) >= 1 && +t.slice(4, 6) <= 12) return { y: +t.slice(0, 4), m: +t.slice(4, 6), d: null };
+  }
+  return null;
+}
+
+// 다양한 일자 표기 해석 → { y|null, m, d|null }
+// 2024-03-05, 2024/3/5, 2024년 3월 5일, 2024.03.05(화) 14:00, 24.03.05, 24/3/5, 3월 5일,
+// 20240305, 240305, 3.8(연도 없음), 12.10.(일 없음), 24.0828, 엑셀 날짜값
 function parseLooseDate(cell) {
   if (!cell || cell.v == null || String(cell.v).trim() === '') return null;
   const raw = String(cell.v).trim();
   let s;
   if (cell.num) {
     const x = parseFloat(raw);
-    if (x > 20000) {
+    if (Number.isInteger(x) && /^\d{6,8}$/.test(raw)) { const dd = parseDigitDate(raw); if (dd) return dd; }
+    if (x > 20000 && x < 80000) {   // 엑셀 날짜 일련번호 (1954~2119년)
       const dt = new Date(Math.round((x - 25569) * 86400000));
       return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
     }
@@ -2581,7 +2640,11 @@ function parseLooseDate(cell) {
   } else {
     const full = raw.match(/^(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
     if (full) return { y: +full[1], m: +full[2], d: +full[3] };
-    s = raw.replace(/[^0-9.xX]/g, '');
+    if (/^\d{6,8}$/.test(raw)) { const dd = parseDigitDate(raw); if (dd) return dd; }
+    s = raw.replace(/\(.*?\)/g, '')                       // 요일 (화)
+           .replace(/\s+\d{1,2}:\d{2}.*$/, '')            // 시간 14:00
+           .replace(/일/g, '').replace(/[년월\/\-]/g, '.') // 3월 5일, 24/3/5, 24-3-5
+           .replace(/[^0-9.xX]/g, '');
   }
   // 중간의 빈 칸(19..06.27)은 무시, 끝의 빈 칸(12.10.)은 '일 미상'으로 유지
   const tok = s.split('.').filter((t, i, a) => t !== '' || (i > 0 && i === a.length - 1));
@@ -2591,7 +2654,7 @@ function parseLooseDate(cell) {
   else if (tok.length === 2 && /^\d{4}$/.test(tok[1]))    { y = n(tok[0]); m = n(tok[1].slice(0, 2)); d = n(tok[1].slice(2)); }
   else if (tok.length === 2)                              { m = n(tok[0]); d = n(tok[1]); }
   else return null;
-  if (y != null && y < 100) y += 2000;
+  y = fullYear(y);
   if (!m || m > 12) return null;
   if (!d || d > 31) d = null;
   return { y, m, d };
