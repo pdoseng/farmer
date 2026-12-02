@@ -1121,7 +1121,7 @@ input[type=date], input[type=text], textarea, select { font-size: 16px; padding:
 </section>
 
 <script>
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -2793,7 +2793,8 @@ async function importEventFile(input) {
     if (same) matched.add(same);
     if (same) {
       // 내용은 같지만 직책이 메모 쪽에 있거나 화환 표시가 빠진 기록 → 정리
-      if ((same.name !== n.name && n.name.startsWith(same.name)) || (hasWreath(n) && !hasWreath(same))) { upd.push({ o: same, n }); used.add(same); }
+      // (이름·메모 나누기가 달라진 경우도 파일 기준으로 맞춤: 예) '임채영 조합장 남' + '자녀혼' → '임채영 조합장' + '남자녀혼')
+      if (same.name !== n.name || (hasWreath(n) && !hasWreath(same))) { upd.push({ o: same, n }); used.add(same); }
       else dup++;
       continue;
     }
@@ -2999,7 +3000,7 @@ function parseEvContent(text, hasName) {
   // 마지막 단어에 직책·관계가 붙어 있으면 분리 (예: 팀장장인상 → 팀장 + 장인상)
   if (tok.length) {
     const m = tok[tok.length - 1].match(EV_SUFFIX_RE);
-    if (m) tok.splice(tok.length - 1, 1, m[1], m[2]);
+    if (m && m[1].length >= 2) tok.splice(tok.length - 1, 1, m[1], m[2]);   // 한 글자(예: 남자녀혼의 '남')는 떼지 않음
   }
   const event = tok.length ? tok[tok.length - 1] : '';
   const middle = tok.slice(0, -1);
