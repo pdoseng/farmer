@@ -990,7 +990,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 </section>
 
 <script>
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -2388,6 +2388,7 @@ function renderEventList() {
 // ---- 경조사비 엑셀(xlsx/csv) 불러오기 ----
 // 헤더 이름으로 열을 찾음: 기존 장부(일자/경조사내용/금액/비고)와 앱에서 내려받은 CSV 모두 지원
 const EV_COLS = [
+  ['year',      /^(년도|연도|년|해)(\(.*\))?$/],   // 날짜와 따로 적힌 연도 (예: 2025년)
   ['date',      /일자|일시|날짜|날자|년월일|경조일|행사일|^일$/],
   ['giftFlag',  /(화환|조화|선물).*(여부|유무)|^(화환|조화)(\(.*\))?$/],   // 화환여부: O/Y/있음/화환 등
   ['giftPrice', /(화환|선물|조화).*(금액|가격)/],
@@ -2520,6 +2521,9 @@ function parseEvRows(grid, { row: headerRow, map }, hintYear) {
     if (!name && amount == null) continue;               // 빈 줄
     const pd = parseLooseDate(get(r, 'date'));
     if (!pd) { failed++; continue; }
+    // '년도' 열이 있으면 연도는 그 값으로 (날짜 칸에 숨은 연도보다 우선)
+    const ym = str(r, 'year').match(/\d{4}|\d{2}/);
+    if (ym) pd.y = fullYear(parseInt(ym[0], 10));
 
     const catCol = str(r, 'cat');
     const kindsCol = [...new Set(str(r, 'kinds').split(/[+,\/\s·&]+/).map(evKindFromText).filter(Boolean))];
@@ -2710,7 +2714,7 @@ function parseLooseDate(cell) {
     if (Number.isInteger(x) && /^\d{6,8}$/.test(raw)) { const dd = parseDigitDate(raw); if (dd) return dd; }
     if (x > 20000 && x < 80000) {   // 엑셀 날짜 일련번호 (1954~2119년)
       const dt = new Date(Math.round((x - 25569) * 86400000));
-      return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+      return { y: cell.noYear ? null : dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
     }
     s = String(+x.toFixed(4));   // 4.0599999 → 4.06
   } else {
@@ -2782,6 +2786,19 @@ async function readXlsxSheets(file) {
     for (const r of parse(files['xl/_rels/workbook.xml.rels']).getElementsByTagName('Relationship'))
       rels[r.getAttribute('Id')] = r.getAttribute('Target').replace(/^\/?(xl\/)?/, 'xl/');
   }
+  // 셀 표시 형식 중 '연도 없는 날짜'(예: mm"월" dd"일", d-mmm) 찾기
+  // → 엑셀이 입력 당시 연도를 몰래 붙여 저장하므로 그 연도는 믿지 않음
+  const noYearStyle = new Set();
+  if (files['xl/styles.xml']) {
+    const sdoc = parse(files['xl/styles.xml']);
+    const codes = { 16: 'd-mmm' };   // 내장 형식 중 연도 없는 날짜
+    for (const f of sdoc.getElementsByTagName('numFmt')) codes[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || '';
+    const cellXfs = sdoc.getElementsByTagName('cellXfs')[0];
+    [...(cellXfs ? cellXfs.getElementsByTagName('xf') : [])].forEach((xf, i) => {
+      const code = (codes[xf.getAttribute('numFmtId')] || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+      if (/[md]/i.test(code) && !/[y0#]/i.test(code) && !/[hs]/i.test(code)) noYearStyle.add(i);
+    });
+  }
   const colIdx = ref => { let n = 0; for (const ch of ref.replace(/\d/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
   const out = [];
   for (const sh of parse(files['xl/workbook.xml'] || '<x/>').getElementsByTagName('sheet')) {
@@ -2800,7 +2817,7 @@ async function readXlsxSheets(file) {
         let v = vEl ? vEl.textContent : '';
         if (t === 's') v = strs[parseInt(v, 10)] || '';
         else if (t === 'inlineStr') v = c.textContent;
-        cells[col] = { v, num: (!t || t === 'n') && v !== '' };
+        cells[col] = { v, num: (!t || t === 'n') && v !== '', noYear: noYearStyle.has(parseInt(c.getAttribute('s'), 10)) };
       }
       grid[rowNo - 1] = cells;
     }
