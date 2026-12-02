@@ -587,6 +587,62 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ===== 큰 글자·높은 대비 (60대 이상 사용자 기준) ===== */
+:root { --text-sub: #3f3f33; --text-hint: #6b6b5c; --border: #d6d0c4; }
+body { font-size: 16px; line-height: 1.5; }
+.header { padding: 48px 18px 14px; }
+.header h1 { font-size: 21px; }
+.header-date { font-size: 14px; opacity: 0.95; }
+.header-autosave { font-size: 12px; opacity: 0.85; }
+.font-btn {
+  background: rgba(255,255,255,0.18); color: #fff; border: 1.5px solid rgba(255,255,255,0.6);
+  border-radius: 20px; padding: 7px 12px; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.nav-btn { font-size: 11.5px; font-weight: 700; color: #7a7a6a; padding: 9px 2px 8px; white-space: nowrap; min-width: 0; }
+.ev-view-chip { white-space: nowrap; padding: 10px 6px; }
+.nav-btn .nav-ico { font-size: 24px; }
+.nav-btn.active { color: var(--green); background: var(--green-soft); }
+.card { padding: 18px 16px; }
+.field-label { font-size: 15px; color: var(--text); text-transform: none; letter-spacing: 0; margin-top: 18px; }
+input[type=date], input[type=text], textarea, select { font-size: 16px; padding: 13px 14px; border-width: 2px; }
+.chip { font-size: 15px; padding: 10px 16px; border-width: 2px; color: var(--text-sub); }
+.btn-save { font-size: 18px; padding: 16px; border-radius: 10px; }
+.btn-clear { font-size: 15px; padding: 13px; }
+.btn-excel { font-size: 15px; padding: 11px 14px; }
+.filter-row select { font-size: 15px; padding: 12px 10px; }
+.stat-box { padding: 14px 6px; }
+.stat-lbl { font-size: 13px; color: var(--text-sub); }
+.empty { font-size: 16px; }
+#toast { font-size: 17px; padding: 14px 26px; }
+/* 경조사 목록 */
+.ev-row { font-size: 16px; padding: 14px 2px; gap: 8px; }
+.ev-row-date { font-size: 14px; color: var(--text-sub); }
+.ev-row-dir { font-size: 13px; padding: 3px 8px; }
+.ev-row > .ev-row-main { color: var(--text-sub); }
+.ev-row > .ev-row-amt { font-size: 16px; }
+.ev-row.open { background: var(--green-soft); border-radius: 8px; padding-left: 8px; padding-right: 8px; }
+.ev-row.open > .ev-row-memo { font-size: 14px; color: var(--text-sub); line-height: 1.6; padding-top: 6px; }
+.ev-row-actions { gap: 8px; padding-top: 10px; }
+.ev-month { font-size: 16px; padding: 16px 2px 8px; }
+.ev-month small { font-size: 13px; color: var(--text-sub); }
+.ev-small-btn { font-size: 14px; padding: 10px 14px; color: var(--text); }
+.ev-big-btn {
+  flex: 1; min-height: 46px; padding: 10px 8px; border: 2px solid var(--border); border-radius: 10px;
+  background: var(--surface); font-family: inherit; font-size: 15px; font-weight: 700; color: var(--text); cursor: pointer;
+}
+.ev-btn-danger  { color: #c0392b; border-color: #f0b4ae; }
+.ev-btn-primary { background: var(--green); color: #fff; border-color: var(--green); }
+.ev-form-toggle { font-size: 15px; padding: 7px 14px; }
+.ev-search-clear { width: 32px; height: 32px; font-size: 15px; }
+.ev-float-bar { padding: 12px; }
+.ev-check { width: 24px; height: 24px; font-size: 15px; }
+.ev-history { font-size: 14px; }
+.entry-content { font-size: 16px; }
+.entry-date { font-size: 15px; }
+.tag-sm { font-size: 12px; padding: 3px 9px; }
+.supply-name { font-size: 16px; }
+.supply-sub { font-size: 14px; }
 </style>
 </head>
 <body>
@@ -600,14 +656,14 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
       <div class="header-date" id="today-date"></div>
       <div class="header-autosave" id="autosave-status"></div>
     </div>
-    <div class="header-icon">🌾</div>
+    <button class="font-btn" id="font-btn" onclick="toggleFontScale()" title="글자 크기">가 크게</button>
   </div>
 </div>
 
 <!-- Bottom Nav -->
 <nav class="bottom-nav">
   <button class="nav-btn active" onclick="goTab('write',this)">
-    <span class="nav-ico">✏️</span>일지쓰기
+    <span class="nav-ico">✏️</span>일지
   </button>
   <button class="nav-btn" onclick="goTab('list',this)">
     <span class="nav-ico">📋</span>목록
@@ -869,8 +925,16 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 
   <!-- 필터 + 목록 -->
   <div class="chip-row" style="margin-bottom:12px;">
-    <button class="chip ev-view-chip sel-evcat" data-view="all" onclick="setEvView('all')" style="flex:1;font-weight:700;">📋 전체 내역</button>
-    <button class="chip ev-view-chip" data-view="wreath" onclick="setEvView('wreath')" style="flex:1;font-weight:700;">💐 화환 내역</button>
+    <button class="chip ev-view-chip sel-evcat" data-view="all" onclick="setEvView('all')" style="flex:1;font-weight:700;">📋 전체</button>
+    <button class="chip ev-view-chip" data-view="wreath" onclick="setEvView('wreath')" style="flex:1;font-weight:700;">💐 화환</button>
+    <button class="chip ev-view-chip" data-view="trash" onclick="setEvView('trash')" style="flex:1;font-weight:700;">🗑 휴지통 <span id="ev-trash-count"></span></button>
+  </div>
+  <div id="ev-trash-bar" class="card" style="display:none;padding:14px;">
+    <div style="font-size:14px;color:var(--text-sub);margin-bottom:10px;line-height:1.5;">삭제한 기록은 <b>30일 동안</b> 보관된 뒤 자동으로 영구 삭제됩니다. 줄을 누르면 복원할 수 있습니다.</div>
+    <div style="display:flex;gap:8px;">
+      <button class="ev-big-btn" style="flex:1;background:var(--green);color:#fff;border-color:var(--green);" onclick="restoreAllEvents()">♻ 전체 복원</button>
+      <button class="ev-big-btn" style="flex:1;" onclick="emptyEvTrash()">휴지통 비우기</button>
+    </div>
   </div>
   <div class="filter-row">
     <select id="ev-filter-dir" onchange="renderEventList()">
@@ -1057,7 +1121,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 </section>
 
 <script>
-const APP_VERSION = 13;
+const APP_VERSION = 14;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -1067,10 +1131,26 @@ function showToast(msg, duration = 1800) {
   if (_toastTimer) clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
+
+// 글자 크기: 보통 / 크게(1.15배). 기기별로 기억
+const FONT_KEY = 'fj_font_scale';
+function applyFontScale(big) {
+  document.documentElement.style.zoom = big ? '1.15' : '';
+  const btn = document.getElementById('font-btn');
+  if (btn) btn.textContent = big ? '가 보통' : '가 크게';
+}
+function toggleFontScale() {
+  const big = document.documentElement.style.zoom !== '1.15';
+  applyFontScale(big);
+  try { localStorage.setItem(FONT_KEY, big ? '1' : '0'); } catch (e) {}
+}
 const ENTRY_KEY  = 'fj_entries_v1';
 const CROP_KEY   = 'fj_crops_v1';
 const SUPPLY_KEY = 'fj_supply_v1';
 const EVENT_KEY  = 'fj_event_v1';
+const EV_TRASH_KEY  = 'fj_event_trash_v1';   // 삭제한 경조사 기록 (30일 보관)
+const EV_TRASH_DAYS = 30;
+let evTrash = [];
 const BACKUP_KEY      = 'fj_autobackups';  // 최신 3개 스냅샷
 const MAX_BACKUPS     = 3;
 
@@ -1101,6 +1181,10 @@ function load() {
   try { const c  = JSON.parse(localStorage.getItem(CROP_KEY));  if(c) crops=c; } catch(e){}
   try { supplies = JSON.parse(localStorage.getItem(SUPPLY_KEY)) || []; } catch(e){ supplies=[]; }
   try { events   = JSON.parse(localStorage.getItem(EVENT_KEY))  || []; } catch(e){ events=[]; }
+  try { evTrash  = JSON.parse(localStorage.getItem(EV_TRASH_KEY)) || []; } catch(e){ evTrash=[]; }
+  // 30일 지난 휴지통 기록은 영구 삭제
+  const limit = Date.now() - EV_TRASH_DAYS * 86400000;
+  evTrash = evTrash.filter(v => (v.deletedAt || 0) > limit);
   sortByDate();
 
   // 메인 데이터가 비어있으면 자동 백업에서 복원
@@ -1126,6 +1210,7 @@ function save() {
     localStorage.setItem(CROP_KEY,   JSON.stringify(crops));
     localStorage.setItem(SUPPLY_KEY, JSON.stringify(supplies));
     localStorage.setItem(EVENT_KEY,  JSON.stringify(events));
+    localStorage.setItem(EV_TRASH_KEY, JSON.stringify(evTrash));
   } catch(e) {
     if (e.name === 'QuotaExceededError' || e.code === 22) {
       alert('⚠️ 저장 공간이 부족합니다.\n사진이 많으면 용량이 초과될 수 있습니다.\n백업 후 오래된 기록을 삭제해 주세요.');
@@ -1211,6 +1296,7 @@ function updateAutosaveStatus(isoTs) {
 }
 
 function init() {
+  try { applyFontScale(localStorage.getItem(FONT_KEY) === "1"); } catch (e) {}
   initBackupDir();
   const mod = new Date(document.lastModified);
   const vd = document.getElementById('ver-date');
@@ -1760,7 +1846,8 @@ function exportData() {
     entries,
     crops,
     supplies,
-    events
+    events,
+    eventTrash: evTrash
   };
   const json = JSON.stringify(data, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
@@ -1794,6 +1881,7 @@ function importData(input) {
       crops     = data.crops     || [];
       supplies  = data.supplies  || [];
       events    = data.events    || [];
+      evTrash   = data.eventTrash || [];
       save();
       renderCropChips();
       renderBackupStats();
@@ -2390,7 +2478,7 @@ function getFilteredEvents() {
   const fcat = document.getElementById('ev-filter-cat').value;
   const q    = document.getElementById('ev-search').value.trim().replace(/\s+/g, ' ');
   const [from, to] = evPeriodRange(document.getElementById('ev-filter-period').value);
-  return events.filter(v => {
+  return (evView === 'trash' ? evTrash : events).filter(v => {
     if (evView === 'wreath' && !evKinds(v).includes('화환')) return false;
     if (fdir && v.dir !== fdir)    return false;
     if (fcat && v.cat !== fcat)    return false;
@@ -2442,16 +2530,21 @@ function renderEventList(keepPage) {
     [...new Set(events.map(v => v.name))].map(n => `<option value="${escHtml(n)}"></option>`).join('');
 
   const list = getFilteredEvents();
-  const wreath = evView === 'wreath';
-  const base = wreath ? events.filter(v => evKinds(v).includes('화환')).length : events.length;
+  const wreath = evView === 'wreath', trash = evView === 'trash';
+  const base = wreath ? events.filter(v => evKinds(v).includes('화환')).length : trash ? evTrash.length : events.length;
   const filtered = list.length !== base;
-  document.getElementById('ev-count').textContent = (wreath ? '💐 ' : '') + (filtered ? `${list.length}/${base}건` : `${list.length}건`);
+  document.getElementById('ev-count').textContent = (wreath ? '💐 ' : trash ? '🗑 ' : '') + (filtered ? `${list.length}/${base}건` : `${list.length}건`);
   document.getElementById('ev-reset').style.display = filtered ? 'inline-block' : 'none';
+  document.getElementById('ev-trash-count').textContent = evTrash.length ? `(${evTrash.length})` : '';
+  document.getElementById('ev-trash-bar').style.display = trash ? 'block' : 'none';
+  document.getElementById('ev-select-btn').style.display = trash || evSelectMode ? 'none' : '';
 
   const sumIn  = list.filter(v => v.dir === '받음').reduce((s, v) => s + evTotal(v), 0);
   const sumOut = list.filter(v => v.dir === '보냄').reduce((s, v) => s + evTotal(v), 0);
   const diff   = sumIn - sumOut;
-  if (wreath) {
+  if (trash) {
+    document.getElementById('ev-stat-grid').innerHTML = '';
+  } else if (wreath) {
     const giftSum = list.reduce((s, v) => s + (v.giftPrice || 0), 0);
     document.getElementById('ev-stat-grid').innerHTML = `
       <div class="stat-box"><div class="stat-num" style="font-size:15px;color:#c0392b;">${list.filter(v => v.dir === '보냄').length}건</div><div class="stat-lbl">보낸 화환</div></div>
@@ -2467,7 +2560,7 @@ function renderEventList(keepPage) {
   document.getElementById('ev-search-clear').style.display = document.getElementById('ev-search').value ? 'block' : 'none';
   document.getElementById('ev-select-count').textContent = `${evSelected.size}건 선택`;
   const container = document.getElementById('event-list');
-  if (!list.length) { container.innerHTML = `<div class="empty">${events.length ? '검색 결과가 없습니다' : '경조사 기록이 없습니다'}</div>`; return; }
+  if (!list.length) { container.innerHTML = `<div class="empty">${trash ? (evTrash.length ? '검색 결과가 없습니다' : '휴지통이 비어 있습니다') : events.length ? '검색 결과가 없습니다' : '경조사 기록이 없습니다'}</div>`; return; }
 
   // 월별 묶음 (금액순 정렬일 때는 묶지 않음): 머리글에 그 달 전체 건수·합계
   const byMonth = document.getElementById('ev-sort').value !== 'amt';
@@ -2492,16 +2585,22 @@ function renderEventList(keepPage) {
     const memoMain = evMemoMain(v);
     const extra = [v.cat, v.rel !== '기타' ? v.rel : '', evDetail(v), escHtml(v.memo)].filter(Boolean).join(' · ');
     const sel = evSelected.has(v.id);
+    const left = trash ? Math.max(0, EV_TRASH_DAYS - Math.floor((Date.now() - v.deletedAt) / 86400000)) : 0;
+    // 줄을 누르면 상세 + 글자 있는 큰 버튼(수정/삭제/이 사람 내역, 휴지통에선 복원/영구삭제)
+    const actions = trash
+      ? `<button class="ev-big-btn ev-btn-primary" onclick="event.stopPropagation();restoreOneEvent(${v.id})">♻ 복원</button>
+         <button class="ev-big-btn" onclick="event.stopPropagation();purgeEvent(${v.id})">영구 삭제</button>`
+      : `<button class="ev-big-btn" onclick="event.stopPropagation();editEvent(${v.id})">✏️ 수정</button>
+         <button class="ev-big-btn ev-btn-danger" onclick="event.stopPropagation();delEvent(${v.id})">🗑 삭제</button>
+         <button class="ev-big-btn" onclick="event.stopPropagation();showEvPerson(${v.id})">👤 이 사람</button>`;
     return head + `<div class="ev-row${sel ? ' selected' : ''}" onclick="${evSelectMode ? `toggleEvSelect(${v.id})` : `this.classList.toggle('open')`}">
       ${evSelectMode ? `<span class="ev-check">${sel ? '✓' : ''}</span>` : ''}
-      <span class="ev-row-date">${v.date.slice(2).replace(/-/g, '.')}</span>
+      <span class="ev-row-date">${byMonth ? v.date.slice(5).replace('-', '.') : v.date.slice(2).replace(/-/g, '.')}</span>
       <span class="ev-row-dir ${isIn?'ev-dir-in':'ev-dir-out'}">${isIn?'받음':'보냄'}</span>
-      <span class="ev-row-main"><b>${escHtml(v.name)}</b> ${escHtml(memoMain) || v.cat}${gifts ? ' ' + gifts : ''}${wreath && v.gift ? ` <span style="color:var(--text-hint);font-size:12px;">${escHtml(v.gift)}</span>` : ''}</span>
-      <span class="ev-row-memo">${extra}</span>
+      <span class="ev-row-main"><b>${escHtml(v.name)}</b> ${escHtml(memoMain) || v.cat}${gifts ? ' ' + gifts : ''}</span>
       <span class="ev-row-amt ${isIn?'ev-amt-in':'ev-amt-out'}">${evTotal(v) ? (isIn?'+':'-') + evTotal(v).toLocaleString() : ''}</span>
-      ${evSelectMode ? '' : `<button class="ev-row-btn" onclick="event.stopPropagation();editEvent(${v.id})" title="수정">✏️</button>
-      <button class="ev-row-btn" onclick="event.stopPropagation();delEvent(${v.id})" title="삭제">✕</button>
-      <div class="ev-row-actions"><button class="ev-small-btn" onclick="event.stopPropagation();showEvPerson(${v.id})">👤 이 사람 내역 보기</button></div>`}
+      <span class="ev-row-memo">${trash ? `<b style="color:#c0392b;">${left}일 후 영구 삭제</b> · ` : ''}${extra}</span>
+      ${evSelectMode ? '' : `<div class="ev-row-actions">${actions}</div>`}
     </div>`;
   }).join('') + (list.length > shown.length
     ? `<button class="ev-more" onclick="evPage++; renderEventList(true)">더 보기 (${list.length - shown.length}건 남음)</button>` : '');
@@ -2560,16 +2659,18 @@ function delEvent(id) {
   removeEvents(v => v.id === id);
 }
 
-// 삭제 후 8초 동안 되돌리기 가능
+// 삭제하면 휴지통으로 (30일 보관). 직후 8초 동안은 바로 되돌리기 가능
 let evUndo = null, evUndoTimer = null;
 function removeEvents(pred) {
   const gone = events.filter(pred);
   if (!gone.length) return;
   events = events.filter(v => !pred(v));
+  const now = Date.now();
+  evTrash = gone.map(v => ({ ...v, deletedAt: now })).concat(evTrash);
   if (evEditId && gone.some(v => v.id === evEditId)) clearEventForm();
   save(); renderEventList(true);
-  evUndo = gone;
-  document.getElementById('ev-undo-text').textContent = `${gone.length}건 삭제했습니다`;
+  evUndo = gone.map(v => v.id);
+  document.getElementById('ev-undo-text').textContent = `${gone.length}건을 휴지통으로 옮겼습니다`;
   const bar = document.getElementById('ev-undo-bar');
   bar.classList.add('show');
   clearTimeout(evUndoTimer);
@@ -2578,10 +2679,47 @@ function removeEvents(pred) {
 
 function undoEventDelete() {
   if (!evUndo) return;
-  events = events.concat(evUndo);
-  showToast(`↩ ${evUndo.length}건 되돌렸습니다`);
+  const n = restoreEvents(evUndo);
+  showToast(`↩ ${n}건 되돌렸습니다`);
   evUndo = null;
   document.getElementById('ev-undo-bar').classList.remove('show');
+}
+
+// 휴지통 → 목록으로 복원 (같은 id가 이미 있으면 새 id 부여)
+function restoreEvents(ids) {
+  const set = new Set(ids);
+  const back = evTrash.filter(v => set.has(v.id));
+  evTrash = evTrash.filter(v => !set.has(v.id));
+  const have = new Set(events.map(v => v.id));
+  let nid = Date.now();
+  back.forEach(v => { delete v.deletedAt; if (have.has(v.id)) v.id = nid++; });
+  events = events.concat(back);
+  save(); renderEventList(true);
+  return back.length;
+}
+
+function restoreOneEvent(id) {
+  restoreEvents([id]);
+  showToast('♻ 복원했습니다');
+}
+
+function restoreAllEvents() {
+  if (!evTrash.length) return;
+  if (!confirm(`휴지통의 ${evTrash.length}건을 모두 복원할까요?`)) return;
+  const n = restoreEvents(evTrash.map(v => v.id));
+  showToast(`♻ ${n}건 복원했습니다`);
+}
+
+function purgeEvent(id) {
+  if (!confirm('이 기록을 영구 삭제할까요?\n영구 삭제하면 되살릴 수 없습니다.')) return;
+  evTrash = evTrash.filter(v => v.id !== id);
+  save(); renderEventList(true);
+}
+
+function emptyEvTrash() {
+  if (!evTrash.length) return;
+  if (!confirm(`휴지통의 ${evTrash.length}건을 모두 영구 삭제할까요?\n영구 삭제하면 되살릴 수 없습니다.`)) return;
+  evTrash = [];
   save(); renderEventList(true);
 }
 
@@ -2647,10 +2785,12 @@ async function importEventFile(input) {
   const used = new Set();
   const nameMatch = (o, n) => norm(n.name).startsWith(norm(o.name)) || norm(o.name).startsWith(norm(n.name));
   const hasWreath = v => evKinds(v).includes('화환');
+  const matched = new Set();   // 파일 내용과 같다고 확인된 기존 기록
   let dup = 0;
   for (const n of recs) {
     const cands = events.filter(o => !used.has(o) && o.date === n.date && o.dir === n.dir && evTotal(o) === evTotal(n));
     const same = cands.find(o => fullText(o) === fullText(n) || evKey(o) === evKey(n));
+    if (same) matched.add(same);
     if (same) {
       // 내용은 같지만 직책이 메모 쪽에 있거나 화환 표시가 빠진 기록 → 정리
       if ((same.name !== n.name && n.name.startsWith(same.name)) || (hasWreath(n) && !hasWreath(same))) { upd.push({ o: same, n }); used.add(same); }
@@ -2658,6 +2798,7 @@ async function importEventFile(input) {
       continue;
     }
     const part = cands.find(o => fullText(n).startsWith(norm(o.name)) || fullText(o).startsWith(norm(n.name)));
+    if (part) matched.add(part);
     if (part) {
       if (fullText(n).length > fullText(part).length || (hasWreath(n) && !hasWreath(part))) { upd.push({ o: part, n }); used.add(part); }
       else dup++;
@@ -2670,17 +2811,29 @@ async function importEventFile(input) {
     if (wrong) { fix.push({ o: wrong, n }); used.add(wrong); continue; }
     fresh.push(n);
   }
+  // 연도를 잘못 읽어 생긴 중복: 바른 기록은 이미 있거나 이번에 들어가는데, 같은 사람·금액·월일로 다른 해에 남은 기록
+  // (그 날짜 기록이 파일에 없고, 내용도 파일보다 적은 경우만 → 다른 경조사 기록은 건드리지 않음)
+  const stale = events.filter(o => !used.has(o) && !matched.has(o) && recs.some(n =>
+    o.dir === n.dir && evTotal(o) === evTotal(n) && o.date !== n.date && o.date.slice(5) === n.date.slice(5)
+    && nameMatch(o, n) && fullText(n).startsWith(fullText(o))
+    && !recs.some(x => x.date === o.date && x.dir === o.dir && nameMatch(o, x))));
   const guessed = recs.filter(v => v._guess).length;
   const msg = `'${sheet.name}' 시트에서 ${recs.length}건을 읽었습니다.\n\n`
     + `· 새로 추가: ${fresh.length}건\n`
     + (upd.length ? `· 기존 기록 보완(이름·직책·구분·메모·화환): ${upd.length}건\n` : '')
     + (fix.length ? `· 연도를 잘못 읽은 기존 기록 바로잡기: ${fix.length}건\n` : '')
+    + (stale.length ? `· 연도를 잘못 읽어 중복된 기록 정리: ${stale.length}건 (휴지통으로 이동, 30일 내 복원 가능)\n` : '')
     + `· 이미 있는 기록(중복 제외): ${dup}건\n`
     + (guessed ? `· 날짜 일부 추정: ${guessed}건 (메모에 원본 일자 기록)\n` : '')
     + (failed ? `· 날짜를 읽지 못해 제외: ${failed}건\n` : '')
-    + (fresh.length || upd.length || fix.length ? '\n진행할까요?' : '');
-  if (!fresh.length && !upd.length && !fix.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
+    + (fresh.length || upd.length || fix.length || stale.length ? '\n진행할까요?' : '');
+  if (!fresh.length && !upd.length && !fix.length && !stale.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
   if (!confirm(msg)) return;
+  if (stale.length) {
+    const s = new Set(stale), now = Date.now();
+    events = events.filter(o => !s.has(o));
+    evTrash = stale.map(o => ({ ...o, deletedAt: now })).concat(evTrash);
+  }
   upd.forEach(({ o, n }) => {
     o.name = n.name; o.memo = n.memo; o.cat = n.cat;
     if (o.rel === '기타') o.rel = n.rel;
@@ -2698,7 +2851,7 @@ async function importEventFile(input) {
   events = fresh.concat(events);
   save();
   renderEventList();
-  showToast(`✅ ${fresh.length}건 추가${upd.length ? `, ${upd.length}건 보완` : ''}`);
+  showToast(`✅ ${fresh.length}건 추가${upd.length ? `, ${upd.length}건 보완` : ''}${stale.length ? `, 중복 ${stale.length}건 정리` : ''}`);
 }
 
 function evKey(v) {
