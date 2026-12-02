@@ -990,7 +990,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 </section>
 
 <script>
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -2391,7 +2391,7 @@ const EV_COLS = [
   ['date',      /일자|일시|날짜|날자|년월일|경조일|행사일|^일$/],
   ['giftPrice', /(화환|선물|조화).*(금액|가격)/],
   ['gift',      /(화환|선물|조화).*내용|^(화환|선물|조화)$/],
-  ['content',   /^(경조사?)?(내용|내역)$|^적요$/],
+  ['content',   /^(경조사?)?(내용|내역|사유)$|^적요$/],
   ['name',      /이름|성명|성함|^대상/],
   ['cat',       /경조사?(구분|종류)|^구분$|^종류$/],
   ['rel',       /관계/],
@@ -2404,6 +2404,8 @@ const EV_COLS = [
   ['memo',      /비고|메모|참고/]
 ];
 const EV_SKIP_COL = /합계|총액|누계|잔액/;   // 계산용 열은 무시
+const EV_REL_WORD  = /^(아들|딸|자녀|자제|장남|차남|삼남|장녀|차녀|막내|손자|손녀|조카|형|동생|누나|언니|오빠|부친|모친|부모|할아버지|할머니|시부|시모|장인|장모|본인|남편|부인|아내)$/;
+const EV_TITLE_RE  = /(장|님|사|관|무|대표|이사|위원|주임|대리|사원|기사)$/;
 const EV_SUFFIX_RE = /^(.+?)((?:부친|모친|장인|장모|빙모|빙부|조모|조부|시부|시모|본인|남편|부인|아들|딸|자녀|동생)상|(?:자녀|아들|딸)?결혼식?|(?:자녀|아들|딸)혼|부의|조의)$/;
 const EV_GIFT_RE   = /조화|화환|근조|축화|화분|꽃|난초|^난$/;
 
@@ -2426,24 +2428,49 @@ async function importEventFile(input) {
   if (!sheet) { alert('경조사 내역을 찾지 못했습니다.\n첫 줄에 "일자"와 "경조사내용"(또는 "이름") 열이 있어야 합니다.'); return; }
 
   const { recs, failed } = parseEvRows(sheet.grid, header);
-  const existing = new Set(events.map(evKey));
-  const fresh = recs.filter(v => !existing.has(evKey(v)));
-  const guessed = recs.filter(v => v._guess).length;
   if (!recs.length) { alert('불러올 내역이 없습니다.'); return; }
+
+  // 같은 날짜·받음/보냄·금액의 기존 기록과 비교: 내용이 같으면 제외, 기존이 이름만 있는 등 정보가 적으면 보완
+  const norm = s => String(s || '').replace(/\s+/g, '');
+  const fullText = v => norm(v.name + evMemoMain(v));
+  const fresh = [], upd = [];
+  let dup = 0;
+  for (const n of recs) {
+    const cands = events.filter(o => o.date === n.date && o.dir === n.dir && evTotal(o) === evTotal(n));
+    const same = cands.find(o => fullText(o) === fullText(n) || evKey(o) === evKey(n));
+    if (same) {
+      // 내용은 같지만 직책이 메모 쪽에 있던 기록 → 이름+직책으로 정리
+      if (same.name !== n.name && n.name.startsWith(same.name) && !upd.some(u => u.o === same)) upd.push({ o: same, n });
+      else dup++;
+      continue;
+    }
+    const part = cands.find(o => !upd.some(u => u.o === o)
+      && (fullText(n).startsWith(norm(o.name)) || fullText(o).startsWith(norm(n.name))));
+    if (!part) fresh.push(n);
+    else if (fullText(n).length > fullText(part).length) upd.push({ o: part, n });
+    else dup++;
+  }
+  const guessed = recs.filter(v => v._guess).length;
   const msg = `'${sheet.name}' 시트에서 ${recs.length}건을 읽었습니다.\n\n`
     + `· 새로 추가: ${fresh.length}건\n`
-    + `· 이미 있는 기록(제외): ${recs.length - fresh.length}건\n`
+    + (upd.length ? `· 기존 기록 보완(이름·직책·구분·메모): ${upd.length}건\n` : '')
+    + `· 이미 있는 기록(제외): ${dup}건\n`
     + (guessed ? `· 날짜 일부 추정: ${guessed}건 (메모에 원본 일자 기록)\n` : '')
     + (failed ? `· 날짜를 읽지 못해 제외: ${failed}건\n` : '')
-    + (fresh.length ? '\n추가할까요?' : '');
-  if (!fresh.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
+    + (fresh.length || upd.length ? '\n진행할까요?' : '');
+  if (!fresh.length && !upd.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
   if (!confirm(msg)) return;
+  upd.forEach(({ o, n }) => {
+    o.name = n.name; o.memo = n.memo; o.cat = n.cat;
+    if (o.rel === '기타') o.rel = n.rel;
+    if (!o.gift && n.gift) { o.gift = n.gift; o.kinds = n.kinds; }
+  });
   const base = Date.now();
   fresh.forEach((v, i) => { delete v._guess; v.id = base + i; });
   events = fresh.concat(events);
   save();
   renderEventList();
-  showToast(`✅ ${fresh.length}건 불러오기 완료`);
+  showToast(`✅ ${fresh.length}건 추가${upd.length ? `, ${upd.length}건 보완` : ''}`);
 }
 
 function evKey(v) {
@@ -2474,8 +2501,10 @@ function parseEvRows(grid, { row: headerRow, map }) {
 
   for (let i = headerRow + 1; i < grid.length; i++) {
     const r = grid[i] || [];
-    const content = parseEvContent(str(r, 'content'));
-    const name = str(r, 'name') || content.name;
+    const content = parseEvContent(str(r, 'content'), map.name != null);
+    const baseName = str(r, 'name') || content.name;
+    // 이름 + 직책을 한 필드로 (예: 홍길동 외환팀장)
+    const name = [baseName, ...content.titles.filter(t => !baseName.includes(t))].filter(Boolean).join(' ');
     const amtIn = num(r, 'amountIn'), amtOut = num(r, 'amountOut');
     const amount = num(r, 'amount') ?? amtIn ?? amtOut;
     const dirText = str(r, 'dir') || (amtIn != null && amtOut == null ? '받음' : '');
@@ -2487,7 +2516,7 @@ function parseEvRows(grid, { row: headerRow, map }) {
     const kindsCol = [...new Set(str(r, 'kinds').split(/[+,\/\s·&]+/).map(evKindFromText).filter(Boolean))];
     let gift = str(r, 'gift');
     const notes = [];
-    if (content.event || content.mid.length) notes.push([...content.mid, content.event].join(' '));
+    if (content.event || content.rel.length) notes.push([...content.rel, content.event].join(' '));
     notes.push(...content.paren);
     const bigo = str(r, 'memo');
     const kinds = kindsCol.length ? kindsCol : (amount != null || !bigo ? ['현금'] : []);
@@ -2547,19 +2576,35 @@ function parseEvRows(grid, { row: headerRow, map }) {
   return { recs, failed };
 }
 
-// "홍길동 외환팀장 장인상" → 이름 / 중간(직함 등) / 경조사 단어
-function parseEvContent(text) {
+// "홍길동 외환팀장 장인상" → 이름 / 직책(이름에 붙임) / 가족관계 단어 / 경조사 단어
+// hasName: 파일에 이름 열이 따로 있으면 text는 '사유'만 담고 있음 (예: "외환팀장 장인상")
+function parseEvContent(text, hasName) {
   const paren = [];
   const s = String(text || '').replace(/\(([^)]*)\)/g, (_, x) => { if (x.trim()) paren.push(x.trim()); return ' '; }).trim();
-  const tok = s.split(/\s+/).filter(Boolean);
-  let name = '', event = '', mid = [];
-  if (tok.length === 1) {
-    const m = tok[0].match(EV_SUFFIX_RE);
-    if (m) { name = m[1]; event = m[2]; } else name = tok[0];
-  } else if (tok.length > 1) {
-    name = tok[0]; event = tok[tok.length - 1]; mid = tok.slice(1, -1);
+  let tok = s.split(/\s+/).filter(Boolean);
+  let name = '';
+  if (!hasName && tok.length) {
+    if (tok.length === 1) {
+      const m = tok[0].match(EV_SUFFIX_RE);
+      if (!m) return { name: tok[0], titles: [], rel: [], event: '', paren };
+      name = m[1]; tok = [m[2]];
+    } else { name = tok[0]; tok = tok.slice(1); }
   }
-  return { name, event, mid, paren };
+  // 마지막 단어에 직책·관계가 붙어 있으면 분리 (예: 팀장장인상 → 팀장 + 장인상)
+  if (tok.length) {
+    const m = tok[tok.length - 1].match(EV_SUFFIX_RE);
+    if (m) tok.splice(tok.length - 1, 1, m[1], m[2]);
+  }
+  const event = tok.length ? tok[tok.length - 1] : '';
+  const middle = tok.slice(0, -1);
+  // 괄호 안이 직책이면 이름 쪽으로 (예: 모친상(조합장))
+  const parenTitles = paren.filter(p => EV_TITLE_RE.test(p));
+  return {
+    name, event,
+    paren:  paren.filter(p => !EV_TITLE_RE.test(p)),
+    rel:    middle.filter(t => EV_REL_WORD.test(t)),
+    titles: [...middle.filter(t => !EV_REL_WORD.test(t)), ...parenTitles]
+  };
 }
 
 function evCatFromText(s) {
