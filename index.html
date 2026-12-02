@@ -479,12 +479,46 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 /* 눌렀을 때: 전체 내용과 상세(구분·관계·형태·메모)를 다음 줄에 표시 */
 .ev-row.open { flex-wrap: wrap; }
 .ev-row.open > .ev-row-main { white-space: normal; }
-.ev-row.open > .ev-row-memo { display: block; order: 10; flex-basis: 100%; white-space: normal; padding-top: 2px; color: var(--text-hint); font-size: 12px; }.ev-row-btn {
+.ev-row.open > .ev-row-memo { display: block; order: 10; flex-basis: 100%; white-space: normal; padding-top: 2px; color: var(--text-hint); font-size: 12px; }.ev-form-head { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.ev-form-toggle { font-size: 13px; font-weight: 700; color: var(--green); padding: 4px 10px; border: 1.5px solid var(--green-light); border-radius: 16px; background: var(--green-soft); }
+.ev-search-clear {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border: none; border-radius: 50%;
+  background: var(--bg); color: var(--text-sub); font-size: 13px; cursor: pointer; display: none;
+}
+.ev-small-btn {
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  font-family: inherit; font-size: 12px; color: var(--text-sub); cursor: pointer; white-space: nowrap;
+}
+.ev-danger { background: #c0392b; color: #fff; border-color: #c0392b; font-weight: 700; }
+.ev-float-bar {
+  display: none; position: fixed; left: 12px; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom));
+  z-index: 300; align-items: center; gap: 6px; padding: 10px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+}
+.ev-float-bar.show { display: flex; }
+.ev-month {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 12px 2px 6px; margin-top: 4px; border-bottom: 2px solid var(--green-pale);
+  font-size: 13px; font-weight: 700; color: var(--green-dark);
+}
+.ev-month:first-child { margin-top: 0; padding-top: 0; }
+.ev-month small { font-weight: 500; color: var(--text-hint); font-size: 11px; }
+.ev-check {
+  flex-shrink: 0; width: 20px; height: 20px; border-radius: 5px; border: 2px solid var(--border);
+  display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff;
+}
+.ev-row.selected { background: #fdeeee; }
+.ev-row.selected .ev-check { background: #c0392b; border-color: #c0392b; }
+.ev-row-actions { display: none; order: 11; flex-basis: 100%; gap: 6px; padding-top: 6px; }
+.ev-row.open .ev-row-actions { display: flex; }
+.ev-more { width: 100%; margin-top: 10px; padding: 11px; border: 1.5px dashed var(--border); border-radius: 8px; background: none; font-family: inherit; font-size: 13px; color: var(--text-sub); cursor: pointer; }
+.ev-row-btn {
   flex-shrink: 0;
   background: none;
   border: none;
-  padding: 2px 3px;
-  font-size: 13px;
+  padding: 6px 6px;
+  font-size: 15px;
   color: var(--text-hint);
   cursor: pointer;
   font-family: inherit;
@@ -759,7 +793,11 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
     <div id="ev-edit-banner" style="display:none;background:var(--amber-pale);color:var(--amber);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:14px;font-size:13px;font-weight:700;">
       ✏️ 수정 모드 — <span id="ev-edit-banner-name"></span>
     </div>
-    <div style="font-size:15px;font-weight:700;margin-bottom:14px;">💌 경조사비 기록</div>
+    <div class="ev-form-head" onclick="toggleEvForm()">
+      <span style="font-size:15px;font-weight:700;">💌 경조사비 기록</span>
+      <span id="ev-form-toggle" class="ev-form-toggle">접기 ▲</span>
+    </div>
+    <div id="ev-form-body" style="margin-top:14px;">
 
     <div class="field-label">받음 / 보냄</div>
     <div class="chip-row" id="ev-dir-chips">
@@ -826,9 +864,14 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 
     <button class="btn-save" id="ev-save-btn" onclick="saveEvent()">저장하기</button>
     <button class="btn-clear" onclick="clearEventForm()">초기화</button>
+    </div>
   </div>
 
   <!-- 필터 + 목록 -->
+  <div class="chip-row" style="margin-bottom:12px;">
+    <button class="chip ev-view-chip sel-evcat" data-view="all" onclick="setEvView('all')" style="flex:1;font-weight:700;">📋 전체 내역</button>
+    <button class="chip ev-view-chip" data-view="wreath" onclick="setEvView('wreath')" style="flex:1;font-weight:700;">💐 화환 내역</button>
+  </div>
   <div class="filter-row">
     <select id="ev-filter-dir" onchange="renderEventList()">
       <option value="">받음+보냄</option>
@@ -847,7 +890,15 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
     <span style="color:var(--text-hint);">~</span>
     <input type="date" id="ev-to" onchange="renderEventList()" style="flex:1;font-size:13px;padding:9px 10px;" />
   </div>
-  <input type="text" id="ev-search" placeholder="🔍 이름 또는 내용 검색 (예: 홍길동, 자녀혼)" oninput="renderEventList()" style="margin-bottom:12px;" />
+  <div style="display:flex;gap:8px;margin-bottom:12px;">
+    <div style="position:relative;flex:1;min-width:0;">
+      <input type="text" id="ev-search" placeholder="🔍 이름·내용·구분 검색" oninput="renderEventList()" style="padding-right:38px;" />
+      <button id="ev-search-clear" class="ev-search-clear" onclick="clearEvSearch()" title="검색어 지우기">✕</button>
+    </div>
+    <select id="ev-sort" onchange="renderEventList()" style="width:auto;flex:0 0 auto;font-size:13px;padding:9px 10px;">
+      <option value="new">최신순</option><option value="old">오래된순</option><option value="amt">금액순</option>
+    </select>
+  </div>
 
   <!-- 요약 -->
   <div class="stat-grid" id="ev-stat-grid" style="margin-bottom:12px;"></div>
@@ -860,7 +911,23 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
     <button class="btn-excel" style="background:var(--blue);" onclick="document.getElementById('ev-import-file').click()">📂 불러오기</button>
     <button class="btn-excel" onclick="exportCSV('events-filtered')" title="현재 검색 결과를 엑셀로 내려받습니다">📊 다운로드</button>
   </div>
+  <div style="display:flex;justify-content:flex-end;margin:-2px 0 8px;">
+    <button id="ev-select-btn" class="ev-small-btn" onclick="setEvSelectMode(true)">☑ 여러 건 선택해서 삭제</button>
+  </div>
   <div class="card" id="event-list"></div>
+  <!-- 선택 삭제 바 -->
+  <div id="ev-select-bar" class="ev-float-bar">
+    <button class="ev-small-btn" onclick="selectAllEvents()">검색결과 전체</button>
+    <button class="ev-small-btn" onclick="evSelected.clear(); renderEventList(true)">해제</button>
+    <span id="ev-select-count" style="flex:1;text-align:center;font-weight:700;font-size:13px;">0건 선택</span>
+    <button class="ev-small-btn ev-danger" onclick="deleteSelectedEvents()">🗑 삭제</button>
+    <button class="ev-small-btn" onclick="setEvSelectMode(false)">완료</button>
+  </div>
+  <!-- 삭제 되돌리기 바 -->
+  <div id="ev-undo-bar" class="ev-float-bar" style="background:#2c3e50;color:#fff;">
+    <span id="ev-undo-text" style="flex:1;font-size:13px;"></span>
+    <button class="ev-small-btn" style="background:#fff;" onclick="undoEventDelete()">↩ 되돌리기</button>
+  </div>
 </section>
 
 <!-- 날짜 상세 모달 -->
@@ -990,7 +1057,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
 </section>
 
 <script>
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 
 let _toastTimer = null;
 function showToast(msg, duration = 1800) {
@@ -1015,6 +1082,11 @@ let events = [];
 let selEvDir = '보냄', selEvCat = '결혼', selEvRel = '친척';
 let selEvKinds = ['현금'];
 let evEditId = null;
+let evView = 'all';   // 'all' | 'wreath' (화환 내역)
+let evSelectMode = false;
+const evSelected = new Set();
+let evPage = 1;
+const EV_PAGE = 100;   // 한 번에 보여줄 건수 ('더 보기'로 이어서)
 let selWeather = '맑음';
 let selCrops = [];
 let selWorks = [];
@@ -1159,6 +1231,9 @@ function toDateStr(d) {
 }
 
 function goTab(name, btn) {
+  // 경조사 탭을 떠나면 선택 모드·되돌리기 바 정리
+  if (evSelectMode) setEvSelectMode(false);
+  document.getElementById('ev-undo-bar').classList.remove('show');
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('sec-'+name).classList.add('active');
@@ -1168,7 +1243,7 @@ function goTab(name, btn) {
   if(name==='stats')    renderStats();
   if(name==='crops')    renderCropMgr();
   if(name==='supply')   renderSupplyList();
-  if(name==='event')    renderEventList();
+  if(name==='event')  { if (!evEditId) toggleEvForm(events.length === 0); renderEventList(); }   // 기록이 있으면 입력칸은 접어서 목록 먼저
   if(name==='backup')   renderBackupStats();
 }
 
@@ -2239,7 +2314,7 @@ function saveEvent() {
   if (evEditId) {
     const idx = events.findIndex(v => v.id === evEditId);
     if (idx !== -1) events[idx] = { id: evEditId, ...data };
-    save(); clearEventForm();
+    save(); clearEventForm(); toggleEvForm(false);
     showToast('✅ 수정 완료되었습니다');
   } else {
     events.unshift({ id: Date.now(), ...data });
@@ -2280,15 +2355,10 @@ function editEvent(id) {
   setEvChips(v.dir, v.cat, v.rel);
   setEvKinds(evKinds(v));
   renderEvHistory();
+  toggleEvForm(true);
   window.scrollTo(0, 0);
 }
 
-function delEvent(id) {
-  if (!confirm('이 기록을 삭제할까요?')) return;
-  events = events.filter(v => v.id !== id);
-  if (evEditId === id) clearEventForm();
-  save(); renderEventList();
-}
 
 function onEvPeriodChange() {
   const p = document.getElementById('ev-filter-period').value;
@@ -2321,13 +2391,31 @@ function getFilteredEvents() {
   const q    = document.getElementById('ev-search').value.trim().replace(/\s+/g, ' ');
   const [from, to] = evPeriodRange(document.getElementById('ev-filter-period').value);
   return events.filter(v => {
+    if (evView === 'wreath' && !evKinds(v).includes('화환')) return false;
     if (fdir && v.dir !== fdir)    return false;
     if (fcat && v.cat !== fcat)    return false;
     if (from && v.date < from)     return false;
     if (to   && v.date > to)       return false;
-    if (q    && !`${v.name} ${(v.memo || '').replace(/\s·\s/g, ' ')} ${v.gift || ''}`.includes(q)) return false;
+    // 검색어는 띄어쓰기로 나눠 모두 포함되는지 확인 (예: "홍길동 장례", "화환 2025")
+    if (q) {
+      const hay = `${v.name} ${(v.memo || '').replace(/\s·\s/g, ' ')} ${v.gift || ''} ${v.cat} ${v.rel} ${v.dir} ${evKinds(v).join(' ')} ${v.date}`;
+      if (!q.split(' ').every(w => hay.includes(w))) return false;
+    }
     return true;
-  }).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  }).sort(evSorter());
+}
+
+function evSorter() {
+  const s = document.getElementById('ev-sort').value;
+  if (s === 'old') return (a, b) => a.date.localeCompare(b.date) || a.id - b.id;
+  if (s === 'amt') return (a, b) => evTotal(b) - evTotal(a) || b.date.localeCompare(a.date);
+  return (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+}
+
+function setEvView(v) {
+  evView = v;
+  document.querySelectorAll('.ev-view-chip').forEach(b => b.classList.toggle('sel-evcat', b.dataset.view === v));
+  renderEventList();
 }
 
 function resetEvFilters() {
@@ -2337,7 +2425,9 @@ function resetEvFilters() {
   renderEventList();
 }
 
-function renderEventList() {
+// keepPage: '더 보기'·선택 등으로 다시 그릴 때는 펼친 건수 유지, 검색/필터 변경 시에는 처음부터
+function renderEventList(keepPage) {
+  if (keepPage !== true) evPage = 1;
   const fperiod = document.getElementById('ev-filter-period');
   const allYears = [...new Set(events.map(v => v.date.slice(0,4)))].sort().reverse();
   const prev = fperiod.value;
@@ -2352,37 +2442,147 @@ function renderEventList() {
     [...new Set(events.map(v => v.name))].map(n => `<option value="${escHtml(n)}"></option>`).join('');
 
   const list = getFilteredEvents();
-  const filtered = list.length !== events.length;
-  document.getElementById('ev-count').textContent = filtered ? `${list.length}/${events.length}건` : `${list.length}건`;
+  const wreath = evView === 'wreath';
+  const base = wreath ? events.filter(v => evKinds(v).includes('화환')).length : events.length;
+  const filtered = list.length !== base;
+  document.getElementById('ev-count').textContent = (wreath ? '💐 ' : '') + (filtered ? `${list.length}/${base}건` : `${list.length}건`);
   document.getElementById('ev-reset').style.display = filtered ? 'inline-block' : 'none';
 
   const sumIn  = list.filter(v => v.dir === '받음').reduce((s, v) => s + evTotal(v), 0);
   const sumOut = list.filter(v => v.dir === '보냄').reduce((s, v) => s + evTotal(v), 0);
   const diff   = sumIn - sumOut;
-  document.getElementById('ev-stat-grid').innerHTML = `
+  if (wreath) {
+    const giftSum = list.reduce((s, v) => s + (v.giftPrice || 0), 0);
+    document.getElementById('ev-stat-grid').innerHTML = `
+      <div class="stat-box"><div class="stat-num" style="font-size:15px;color:#c0392b;">${list.filter(v => v.dir === '보냄').length}건</div><div class="stat-lbl">보낸 화환</div></div>
+      <div class="stat-box"><div class="stat-num" style="font-size:15px;color:var(--blue);">${list.filter(v => v.dir === '받음').length}건</div><div class="stat-lbl">받은 화환</div></div>
+      <div class="stat-box"><div class="stat-num" style="font-size:15px;">${giftSum ? giftSum.toLocaleString() : '-'}</div><div class="stat-lbl">화환 금액(원)</div></div>
+    `;
+  } else document.getElementById('ev-stat-grid').innerHTML = `
     <div class="stat-box"><div class="stat-num" style="font-size:15px;color:var(--blue);">${sumIn.toLocaleString()}</div><div class="stat-lbl">받은 금액(원)</div></div>
     <div class="stat-box"><div class="stat-num" style="font-size:15px;color:#c0392b;">${sumOut.toLocaleString()}</div><div class="stat-lbl">보낸 금액(원)</div></div>
     <div class="stat-box"><div class="stat-num" style="font-size:15px;color:${diff>=0?'var(--green)':'#c0392b'};">${diff>0?'+':''}${diff.toLocaleString()}</div><div class="stat-lbl">차액(원)</div></div>
   `;
 
+  document.getElementById('ev-search-clear').style.display = document.getElementById('ev-search').value ? 'block' : 'none';
+  document.getElementById('ev-select-count').textContent = `${evSelected.size}건 선택`;
   const container = document.getElementById('event-list');
   if (!list.length) { container.innerHTML = `<div class="empty">${events.length ? '검색 결과가 없습니다' : '경조사 기록이 없습니다'}</div>`; return; }
-  container.innerHTML = list.map(v => {
+
+  // 월별 묶음 (금액순 정렬일 때는 묶지 않음): 머리글에 그 달 전체 건수·합계
+  const byMonth = document.getElementById('ev-sort').value !== 'amt';
+  const monthStat = {};
+  if (byMonth) list.forEach(v => {
+    const k = v.date.slice(0, 7), s = monthStat[k] || (monthStat[k] = { n: 0, out: 0, inn: 0 });
+    s.n++; if (v.dir === '받음') s.inn += evTotal(v); else s.out += evTotal(v);
+  });
+  const shown = list.slice(0, evPage * EV_PAGE);
+  let lastMonth = '';
+  container.innerHTML = shown.map(v => {
+    let head = '';
+    if (byMonth && v.date.slice(0, 7) !== lastMonth) {
+      lastMonth = v.date.slice(0, 7);
+      const s = monthStat[lastMonth];
+      head = `<div class="ev-month"><span>${lastMonth.slice(0, 4)}년 ${+lastMonth.slice(5)}월 <small>${s.n}건</small></span>
+        <small>${s.out ? '보냄 ' + s.out.toLocaleString() : ''}${s.out && s.inn ? ' · ' : ''}${s.inn ? '받음 ' + s.inn.toLocaleString() : ''}</small></div>`;
+    }
     const isIn = v.dir === '받음';
     const gifts = evKinds(v).filter(k => k !== '현금').map(k => k === '화환' ? '💐' : '🎁').join('');
     // "이름 + 메모"를 한 덩어리로 (예: 이영희 자녀혼). 메모가 없으면 구분을 붙임
     const memoMain = evMemoMain(v);
     const extra = [v.cat, v.rel !== '기타' ? v.rel : '', evDetail(v), escHtml(v.memo)].filter(Boolean).join(' · ');
-    return `<div class="ev-row" onclick="this.classList.toggle('open')">
+    const sel = evSelected.has(v.id);
+    return head + `<div class="ev-row${sel ? ' selected' : ''}" onclick="${evSelectMode ? `toggleEvSelect(${v.id})` : `this.classList.toggle('open')`}">
+      ${evSelectMode ? `<span class="ev-check">${sel ? '✓' : ''}</span>` : ''}
       <span class="ev-row-date">${v.date.slice(2).replace(/-/g, '.')}</span>
       <span class="ev-row-dir ${isIn?'ev-dir-in':'ev-dir-out'}">${isIn?'받음':'보냄'}</span>
-      <span class="ev-row-main"><b>${escHtml(v.name)}</b> ${escHtml(memoMain) || v.cat}${gifts ? ' ' + gifts : ''}</span>
+      <span class="ev-row-main"><b>${escHtml(v.name)}</b> ${escHtml(memoMain) || v.cat}${gifts ? ' ' + gifts : ''}${wreath && v.gift ? ` <span style="color:var(--text-hint);font-size:12px;">${escHtml(v.gift)}</span>` : ''}</span>
       <span class="ev-row-memo">${extra}</span>
       <span class="ev-row-amt ${isIn?'ev-amt-in':'ev-amt-out'}">${evTotal(v) ? (isIn?'+':'-') + evTotal(v).toLocaleString() : ''}</span>
-      <button class="ev-row-btn" onclick="event.stopPropagation();editEvent(${v.id})" title="수정">✏️</button>
+      ${evSelectMode ? '' : `<button class="ev-row-btn" onclick="event.stopPropagation();editEvent(${v.id})" title="수정">✏️</button>
       <button class="ev-row-btn" onclick="event.stopPropagation();delEvent(${v.id})" title="삭제">✕</button>
+      <div class="ev-row-actions"><button class="ev-small-btn" onclick="event.stopPropagation();showEvPerson(${v.id})">👤 이 사람 내역 보기</button></div>`}
     </div>`;
-  }).join('');
+  }).join('') + (list.length > shown.length
+    ? `<button class="ev-more" onclick="evPage++; renderEventList(true)">더 보기 (${list.length - shown.length}건 남음)</button>` : '');
+}
+
+// ---- 목록 조작: 입력칸 접기, 검색, 선택 삭제, 되돌리기 ----
+function toggleEvForm(open) {
+  const body = document.getElementById('ev-form-body');
+  const show = open != null ? open : body.style.display === 'none';
+  body.style.display = show ? 'block' : 'none';
+  document.getElementById('ev-form-toggle').textContent = show ? '접기 ▲' : '＋ 새 기록';
+}
+
+function clearEvSearch() {
+  document.getElementById('ev-search').value = '';
+  renderEventList();
+}
+
+// 그 사람 이름(직책 앞 첫 단어)으로 검색
+function showEvPerson(id) {
+  const v = events.find(x => x.id === id);
+  if (!v) return;
+  document.getElementById('ev-search').value = v.name.split(' ')[0];
+  renderEventList();
+  document.getElementById('ev-search').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function setEvSelectMode(on) {
+  evSelectMode = on;
+  evSelected.clear();
+  document.getElementById('ev-select-bar').classList.toggle('show', on);
+  document.getElementById('ev-select-btn').style.display = on ? 'none' : '';
+  if (on) document.getElementById('ev-undo-bar').classList.remove('show');
+  renderEventList(true);
+}
+
+function toggleEvSelect(id) {
+  if (evSelected.has(id)) evSelected.delete(id); else evSelected.add(id);
+  renderEventList(true);
+}
+
+function selectAllEvents() {
+  getFilteredEvents().forEach(v => evSelected.add(v.id));
+  renderEventList(true);
+}
+
+function deleteSelectedEvents() {
+  if (!evSelected.size) { alert('삭제할 기록을 선택해주세요.'); return; }
+  if (!confirm(`선택한 ${evSelected.size}건을 삭제할까요?`)) return;
+  const ids = new Set(evSelected);
+  removeEvents(v => ids.has(v.id));
+  setEvSelectMode(false);
+}
+
+function delEvent(id) {
+  removeEvents(v => v.id === id);
+}
+
+// 삭제 후 8초 동안 되돌리기 가능
+let evUndo = null, evUndoTimer = null;
+function removeEvents(pred) {
+  const gone = events.filter(pred);
+  if (!gone.length) return;
+  events = events.filter(v => !pred(v));
+  if (evEditId && gone.some(v => v.id === evEditId)) clearEventForm();
+  save(); renderEventList(true);
+  evUndo = gone;
+  document.getElementById('ev-undo-text').textContent = `${gone.length}건 삭제했습니다`;
+  const bar = document.getElementById('ev-undo-bar');
+  bar.classList.add('show');
+  clearTimeout(evUndoTimer);
+  evUndoTimer = setTimeout(() => bar.classList.remove('show'), 8000);
+}
+
+function undoEventDelete() {
+  if (!evUndo) return;
+  events = events.concat(evUndo);
+  showToast(`↩ ${evUndo.length}건 되돌렸습니다`);
+  evUndo = null;
+  document.getElementById('ev-undo-bar').classList.remove('show');
+  save(); renderEventList(true);
 }
 
 // ---- 경조사비 엑셀(xlsx/csv) 불러오기 ----
@@ -2443,38 +2643,56 @@ async function importEventFile(input) {
   // 같은 날짜·받음/보냄·금액의 기존 기록과 비교: 내용이 같으면 제외, 기존이 이름만 있는 등 정보가 적으면 보완
   const norm = s => String(s || '').replace(/\s+/g, '');
   const fullText = v => norm(v.name + evMemoMain(v));
-  const fresh = [], upd = [];
+  const fresh = [], upd = [], fix = [];
+  const used = new Set();
+  const nameMatch = (o, n) => norm(n.name).startsWith(norm(o.name)) || norm(o.name).startsWith(norm(n.name));
+  const hasWreath = v => evKinds(v).includes('화환');
   let dup = 0;
   for (const n of recs) {
-    const cands = events.filter(o => o.date === n.date && o.dir === n.dir && evTotal(o) === evTotal(n));
+    const cands = events.filter(o => !used.has(o) && o.date === n.date && o.dir === n.dir && evTotal(o) === evTotal(n));
     const same = cands.find(o => fullText(o) === fullText(n) || evKey(o) === evKey(n));
     if (same) {
-      // 내용은 같지만 직책이 메모 쪽에 있던 기록 → 이름+직책으로 정리
-      if (same.name !== n.name && n.name.startsWith(same.name) && !upd.some(u => u.o === same)) upd.push({ o: same, n });
+      // 내용은 같지만 직책이 메모 쪽에 있거나 화환 표시가 빠진 기록 → 정리
+      if ((same.name !== n.name && n.name.startsWith(same.name)) || (hasWreath(n) && !hasWreath(same))) { upd.push({ o: same, n }); used.add(same); }
       else dup++;
       continue;
     }
-    const part = cands.find(o => !upd.some(u => u.o === o)
-      && (fullText(n).startsWith(norm(o.name)) || fullText(o).startsWith(norm(n.name))));
-    if (!part) fresh.push(n);
-    else if (fullText(n).length > fullText(part).length) upd.push({ o: part, n });
-    else dup++;
+    const part = cands.find(o => fullText(n).startsWith(norm(o.name)) || fullText(o).startsWith(norm(n.name)));
+    if (part) {
+      if (fullText(n).length > fullText(part).length || (hasWreath(n) && !hasWreath(part))) { upd.push({ o: part, n }); used.add(part); }
+      else dup++;
+      continue;
+    }
+    // 예전에 연도를 잘못 읽어 들어간 기록: 같은 사람·금액·월일인데 연도만 다름 → 날짜까지 바로잡기
+    const wrong = events.find(o => !used.has(o) && o.dir === n.dir && evTotal(o) === evTotal(n)
+      && o.date !== n.date && o.date.slice(5) === n.date.slice(5) && nameMatch(o, n)
+      && !recs.some(x => x !== n && x.date === o.date && x.dir === o.dir && nameMatch(o, x)));   // 파일에 그 날짜 기록이 따로 있으면 건드리지 않음
+    if (wrong) { fix.push({ o: wrong, n }); used.add(wrong); continue; }
+    fresh.push(n);
   }
   const guessed = recs.filter(v => v._guess).length;
   const msg = `'${sheet.name}' 시트에서 ${recs.length}건을 읽었습니다.\n\n`
     + `· 새로 추가: ${fresh.length}건\n`
-    + (upd.length ? `· 기존 기록 보완(이름·직책·구분·메모): ${upd.length}건\n` : '')
-    + `· 이미 있는 기록(제외): ${dup}건\n`
+    + (upd.length ? `· 기존 기록 보완(이름·직책·구분·메모·화환): ${upd.length}건\n` : '')
+    + (fix.length ? `· 연도를 잘못 읽은 기존 기록 바로잡기: ${fix.length}건\n` : '')
+    + `· 이미 있는 기록(중복 제외): ${dup}건\n`
     + (guessed ? `· 날짜 일부 추정: ${guessed}건 (메모에 원본 일자 기록)\n` : '')
     + (failed ? `· 날짜를 읽지 못해 제외: ${failed}건\n` : '')
-    + (fresh.length || upd.length ? '\n진행할까요?' : '');
-  if (!fresh.length && !upd.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
+    + (fresh.length || upd.length || fix.length ? '\n진행할까요?' : '');
+  if (!fresh.length && !upd.length && !fix.length) { alert(msg + '\n새로 추가할 내역이 없습니다.'); return; }
   if (!confirm(msg)) return;
   upd.forEach(({ o, n }) => {
     o.name = n.name; o.memo = n.memo; o.cat = n.cat;
     if (o.rel === '기타') o.rel = n.rel;
-    if (!o.gift && n.gift) { o.gift = n.gift; o.kinds = n.kinds; }
+    if (hasWreath(n) && !hasWreath(o) || (n.gift && !o.gift)) {
+      o.kinds = n.kinds; o.gift = n.gift || o.gift; o.amount = n.amount; o.giftPrice = n.giftPrice;
+    }
   });
+  fix.forEach(({ o, n }) => {
+    Object.assign(o, { date: n.date, name: n.name, cat: n.cat, memo: n.memo, kinds: n.kinds, amount: n.amount, gift: n.gift, giftPrice: n.giftPrice });
+    if (o.rel === '기타') o.rel = n.rel;
+  });
+  upd.push(...fix);
   const base = Date.now();
   fresh.forEach((v, i) => { delete v._guess; v.id = base + i; });
   events = fresh.concat(events);
